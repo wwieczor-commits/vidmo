@@ -108,6 +108,7 @@ input::placeholder{color:var(--dim)}
 .rbtn.priv[aria-pressed=true]{background:rgba(20,211,194,.85);border-color:var(--teal)}
 #s-rec{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:4;min-width:170px;height:58px;border-radius:999px;border:0;background:var(--grad);color:#fff;font-weight:700;font-size:18px;padding:0 24px;box-shadow:0 6px 20px rgba(0,0,0,.5)}
 #s-rec.danger{background:var(--bad)}
+#s-stop{position:absolute;right:10px;top:66px;z-index:3;height:44px;border-radius:999px;border:1.5px solid rgba(255,255,255,.35);background:rgba(255,92,119,.92);color:#fff;font-weight:700;font-size:15px;padding:0 16px;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.4)}
 .stage.fake-fs{position:fixed;inset:0;z-index:90;border-radius:0;border:0;aspect-ratio:auto!important;width:100%;height:100dvh}
 .stage:fullscreen{aspect-ratio:auto!important;width:100%;height:100%;border-radius:0;border:0}
 .stage:-webkit-full-screen{aspect-ratio:auto!important;width:100%;height:100%;border-radius:0;border:0}
@@ -266,6 +267,7 @@ footer{max-width:1440px;margin:0 auto;padding:8px 24px 40px;color:var(--dim);fon
         <canvas id="view" width="1280" height="720"></canvas>
         <div class="stbtns"><button class="rbtn priv" id="s-priv" aria-pressed="true" aria-label="Prywatność: rozmyj tło" title="Prywatność: rozmyj tło">🔒</button><button class="rbtn" id="s-voice" aria-label="Wycisz głos trenera" title="Głos trenera">🔊</button><button class="rbtn" id="s-flip" hidden aria-label="Przełącz kamerę przód/tył" title="Przełącz kamerę">🔄</button><button class="rbtn" id="s-fs" hidden aria-label="Pełny ekran" title="Pełny ekran">⛶</button></div>
         <button id="s-rec" hidden>● Start serii</button>
+        <button id="s-stop" hidden>⏹ Wyłącz kamerę</button>
         <div class="hud" id="hud" hidden>
           <div class="repbig"><small>Powtórzenia</small><b id="h-reps">0</b></div>
           <span class="badge rec" id="b-rec" hidden>SERIA 00:00</span>

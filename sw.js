@@ -1,5 +1,5 @@
 /* Vidmo – service worker: powłoka aplikacji offline + cache bibliotek i modelu */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = `vidmo-shell-${VERSION}`;
 const LIBS = 'vidmo-libs-v1';
 const SHELL_FILES = [

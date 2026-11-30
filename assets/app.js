@@ -198,7 +198,7 @@ async function beginTracking(){
   S.running=true; S.lastVT=-1; S.lastTs=0; S.errCount=0; S.t0=clk(); resetAnalysis();
   S.mirror=effMirror(); S.lastInfer=0; S.interval=0; fitCanvas(); PRIV.valid=false;
   $('empty').hidden=true; $('hud').hidden=false; $('b-demo').hidden=S.source!=='demo';
-  $('btn-cam').textContent=S.source==='camera'?'⏹ Zatrzymaj kamerę':'⏹ Zatrzymaj'; $('btn-snap').disabled=false; $('btn-rec').disabled=false;
+  $('btn-cam').textContent=S.source==='camera'?'⏹ Wyłącz kamerę':S.source==='demo'?'⏹ Zakończ demo':'⏹ Zamknij film'; $('btn-snap').disabled=false; $('btn-rec').disabled=false;
   cancelAnimationFrame(S.raf); S.raf=requestAnimationFrame(loop); requestWake(); syncDock(); coachTracking();
 }
 function stopAll(silent){
@@ -877,7 +877,9 @@ document.addEventListener('fullscreenchange',updateFs); document.addEventListene
 function dkSet(el,ico,txt){el.querySelector('i').textContent=ico;el.querySelector('span').textContent=txt}
 function syncDock(){
   const rec=!!S.rec,run=S.running,cdn=!!COACH.cd;
-  const dc=$('d-cam'); dkSet(dc,run?'⏹':'📷',run?'Stop':'Kamera'); dc.classList.toggle('danger',run);
+  const stopTxt=S.source==='file'?'Zamknij film':S.source==='demo'?'Zakończ demo':'Wyłącz kamerę';
+  const dc=$('d-cam'); dkSet(dc,run?'⏹':'📷',run?(S.source==='camera'?'Wyłącz':'Zamknij'):'Kamera'); dc.classList.toggle('danger',run); dc.setAttribute('aria-label',run?stopTxt:'Uruchom kamerę');
+  const ss=$('s-stop'); ss.hidden=!run; ss.textContent='⏹ '+stopTxt;
   const dr=$('d-rec'); dr.disabled=$('btn-rec').disabled; dkSet(dr,rec?'⏹':cdn?'✕':'●',rec?'Koniec':cdn?'Anuluj':'Seria'); dr.classList.toggle('danger',rec||cdn); dr.classList.toggle('primary',!rec&&!cdn);
   $('d-pdf').disabled=$('btn-pdf').disabled;
   $('s-flip').hidden=!(run&&S.source==='camera'); $('s-fs').hidden=!run;
@@ -890,7 +892,7 @@ function startDemo(){stopAll(true);S.source='demo';S.mt=0;DEMO.last=0;S.mirror=f
 $('btn-cam').onclick=toggleCam; $('btn-empty-start').onclick=startCamera; $('d-cam').onclick=toggleCam;
 $('d-rec').onclick=()=>$('btn-rec').click(); $('s-rec').onclick=()=>$('btn-rec').click(); $('d-pdf').onclick=()=>$('btn-pdf').click();
 $('d-film').onclick=pickFile; $('btn-film').onclick=pickFile; $('btn-empty-film').onclick=pickFile; $('btn-empty-rec').onclick=pickRec; $('btn-empty-demo').onclick=startDemo;
-$('s-flip').onclick=flipCamera; $('s-fs').onclick=toggleFs;
+$('s-flip').onclick=flipCamera; $('s-stop').onclick=()=>{if(S.rec)stopRecording();stopAll()}; $('s-fs').onclick=toggleFs;
 $('seg-facing').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.f!==S.facing)setFacing(b.dataset.f)}; syncFacingUI();
 $('sh-close').onclick=closeSheet; $('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))closeSheet()});
 ['sh-open','sh-dl','sh-share'].forEach(i=>$(i).addEventListener('click',()=>setTimeout(closeSheet,400)));
