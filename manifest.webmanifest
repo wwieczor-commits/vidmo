@@ -1,0 +1,19 @@
+{
+  "name": "Vidmo – technika i obciążenia w treningu siłowym",
+  "short_name": "Vidmo",
+  "description": "Ocena techniki przysiadu i martwego ciągu z jednego telefonu: kąty, powtórzenia, obciążenia stawów i kręgosłupa, pewność pomiaru, raport PDF.",
+  "lang": "pl",
+  "start_url": "./index.html?source=pwa",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#071426",
+  "theme_color": "#0B1F3A",
+  "categories": ["sports", "health", "fitness"],
+  "icons": [
+    {"src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

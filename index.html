@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vidmo – technika i obciążenia w treningu siłowym</title>
+<meta name="description" content="Vidmo: ocena techniki przysiadu i martwego ciągu z jednego telefonu. Kąty, powtórzenia, obciążenie kolana, biodra i odcinka L5/S1, pewność pomiaru i raport PDF.">
+<meta name="theme-color" content="#0B1F3A">
+<link rel="icon" type="image/svg+xml" href="assets/img/vidmo-ikona.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vidmo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="color-scheme" content="dark">
+<meta name="author" content="Wojciech Wieczorek">
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+:root{
+  --bg:#071426; --bg2:#0B1F3A; --panel:#10284A; --panel2:#0D223F; --line:#22426D; --line2:#2E5486;
+  --text:#F5F8FC; --muted:#B4C3D8; --dim:#8296B2;
+  --teal:#14D3C2; --teal-hi:#5FE6DA; --blue:#3B6BF6; --grad:linear-gradient(135deg,#14D3C2,#3B6BF6);
+  --ok:#2ED39A; --warn:#FFB547; --bad:#FF5C77;
+  --r:10px; --r-lg:16px;
+  --font:Poppins,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+html{-webkit-text-size-adjust:100%;overflow-x:hidden}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100vh;overflow-x:hidden;overscroll-behavior-y:none;
+  background-image:radial-gradient(900px 500px at 85% -10%,rgba(59,107,246,.18),transparent 60%),radial-gradient(700px 400px at -10% 10%,rgba(20,211,194,.10),transparent 60%);background-attachment:fixed}
+a{color:var(--teal);text-decoration:none}
+button,select,input{font:inherit;color:inherit}
+button,.btn,.seg button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--teal-hi);outline-offset:3px}
+h1,h2,h3{margin:0;font-weight:700}
+
+/* top */
+.top{position:sticky;top:0;z-index:20;background:rgba(7,20,38,.9);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:12px 24px;padding-top:max(12px,env(safe-area-inset-top))}
+.top img{height:34px;width:auto;display:block}
+.top .tag{font-size:14px;font-weight:500;color:var(--muted);padding-left:14px;border-left:1px solid var(--line)}
+.top .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--panel2);white-space:nowrap}
+.pill i{width:9px;height:9px;border-radius:50%;background:var(--dim);display:inline-block}
+.pill.ok i{background:var(--ok)} .pill.warn i{background:var(--warn)} .pill.err i{background:var(--bad)}
+
+main{max-width:1440px;margin:0 auto;padding:24px;display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:24px;align-items:start}
+.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px}
+.card h2{font-size:18px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:10px;color:var(--text)}
+.card h2 .sub{margin-left:auto;font-weight:500;color:var(--dim);font-size:13px}
+.fold>summary{list-style:none;cursor:pointer;-webkit-user-select:none;user-select:none}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary h2::after{content:"";width:10px;height:10px;border-right:2.5px solid var(--muted);border-bottom:2.5px solid var(--muted);transform:rotate(45deg) translateY(-3px);margin-left:auto;flex:none;transition:transform .2s}
+.fold>summary h2 .sub+span{display:none}
+.fold:not([open])>summary h2::after{transform:rotate(-45deg)}
+.fold:not([open])>summary h2{margin-bottom:0}
+
+/* ćwiczenie */
+.exs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ex{appearance:none;border:2px solid var(--line);background:var(--panel2);border-radius:var(--r-lg);padding:10px 12px;text-align:center;cursor:pointer;min-height:58px}
+.ex b{font-size:18px;font-weight:700}
+.ex span{font-size:13px;color:var(--muted)}
+.ex[aria-pressed=true]{border-color:var(--teal);background:linear-gradient(135deg,rgba(20,211,194,.18),rgba(59,107,246,.18))}
+.ex[aria-pressed=true] b{color:var(--teal-hi)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field>span{font-size:13px;font-weight:600;color:var(--muted)}
+select,input[type=text],input[type=number]{background:var(--bg2);border:1.5px solid var(--line2);border-radius:var(--r);padding:11px 12px;min-width:0;max-width:100%;width:100%;font-size:17px;font-weight:500;min-height:50px}
+input::placeholder{color:var(--dim)}
+.full{grid-column:1/-1}
+.seg{display:flex;border:1.5px solid var(--line2);border-radius:var(--r);overflow:hidden;background:var(--bg2)}
+.seg button{appearance:none;flex:1;border:0;background:transparent;padding:11px 10px;font-weight:600;color:var(--muted);cursor:pointer;border-right:1px solid var(--line2);min-height:48px;font-size:15px}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--teal);color:#062027}
+
+/* scena */
+.stage{position:relative;background:#000;border-radius:var(--r-lg);overflow:hidden;border:1px solid var(--line);aspect-ratio:16/9}
+.stage canvas{width:100%;height:100%;display:block;object-fit:contain;background:#000}
+.stage video{position:absolute;width:2px;height:2px;opacity:.01;pointer-events:none}
+.hud{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;z-index:2}
+.repbig{background:rgba(7,20,38,.82);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:6px 14px 8px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);line-height:1}
+.repbig small{display:block;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}
+.repbig b{font-size:44px;font-weight:800;font-variant-numeric:tabular-nums}
+.badge{background:rgba(7,20,38,.82);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(4px);border-radius:8px;padding:5px 10px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.badge.rec{color:#fff;background:rgba(255,92,119,.92);border-color:transparent}
+.badge.rec::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:8px;animation:blink 1.2s infinite}
+.badge.demo{background:rgba(59,107,246,.92);border-color:transparent}
+@keyframes blink{50%{opacity:.2}}
+.confb{display:flex;align-items:center;gap:8px}
+.confb i{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--dim)}
+.cuebar{position:absolute;left:12px;right:12px;bottom:12px;z-index:2;background:rgba(7,20,38,.9);border:1px solid var(--warn);border-left:6px solid var(--warn);color:var(--text);padding:10px 14px;border-radius:12px;font-size:16px;font-weight:600;line-height:1.35;display:none}
+.cuebar.bad{border-color:var(--bad)}
+.cuebar.ok{border-color:var(--ok)}
+.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;
+  background:radial-gradient(circle at 50% 30%,rgba(59,107,246,.25),transparent 55%),radial-gradient(circle at 50% 80%,rgba(20,211,194,.14),transparent 60%),var(--bg2)}
+.empty .ico{width:64px;height:64px}
+.empty h1{font-size:clamp(26px,4vw,40px);line-height:1.12;letter-spacing:-.02em;font-weight:700}
+.empty h1 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.empty p{margin:0;max-width:30em;color:var(--muted);font-size:16px}
+.choices{display:flex;flex-direction:column;gap:10px;align-items:stretch;width:min(360px,100%)}
+.lnk{appearance:none;background:none;border:0;color:var(--teal);font-weight:600;font-size:15px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px;min-height:40px}
+.stbtns{position:absolute;right:10px;top:10px;display:flex;gap:8px;z-index:3}
+.rbtn{appearance:none;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(7,20,38,.75);backdrop-filter:blur(4px);color:#fff;font-size:20px;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0}
+.rbtn.priv[aria-pressed=true]{background:rgba(20,211,194,.85);border-color:var(--teal)}
+#s-rec{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:4;min-width:170px;height:58px;border-radius:999px;border:0;background:var(--grad);color:#fff;font-weight:700;font-size:18px;padding:0 24px;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+#s-rec.danger{background:var(--bad)}
+.stage.fake-fs{position:fixed;inset:0;z-index:90;border-radius:0;border:0;aspect-ratio:auto!important;width:100%;height:100dvh}
+.stage:fullscreen{aspect-ratio:auto!important;width:100%;height:100%;border-radius:0;border:0}
+.stage:-webkit-full-screen{aspect-ratio:auto!important;width:100%;height:100%;border-radius:0;border:0}
+.stage.fake-fs .cuebar,.stage:fullscreen .cuebar{bottom:90px}
+
+/* przyciski */
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.btn{appearance:none;border:1.5px solid var(--line2);background:var(--panel2);color:var(--text);font-weight:600;border-radius:var(--r);padding:12px 18px;cursor:pointer;white-space:nowrap;min-height:48px;font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn:hover:not(:disabled){border-color:var(--teal)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--grad);border-color:transparent;color:#fff}
+.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.big{min-height:56px;font-size:17px;padding:14px 22px}
+.btn.small{min-height:38px;padding:6px 12px;font-size:14px}
+.switch{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:500;color:var(--text);user-select:none;min-height:44px}
+.switch input{accent-color:var(--teal);width:22px;height:22px}
+.stack{display:flex;flex-direction:column;gap:10px}
+.stack .btn{width:100%}
+.note{font-size:13px;color:var(--dim);margin:12px 0 0;line-height:1.45}
+
+/* kafle na żywo */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0;position:relative;overflow:hidden}
+.tile::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;background:var(--c,var(--line2))}
+.tile h3{font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .v{font-size:32px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
+.tile .v small{font-size:15px;font-weight:600;color:var(--muted);margin-left:3px}
+.tile .s{font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile.wide{grid-column:span 2}
+.meter{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--ok) 0 42%,var(--warn) 42% 80%,var(--bad) 80%);position:relative;margin-top:8px;opacity:.9}
+.meter i{position:absolute;top:-5px;width:4px;height:18px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px var(--bg2);transform:translateX(-2px);left:0;transition:left .2s}
+
+/* korekta */
+.cue{display:flex;gap:14px;align-items:flex-start;background:var(--panel2);border:1px solid var(--line);border-left:6px solid var(--c,var(--teal));border-radius:14px;padding:14px 16px}
+.cue .ic{font-size:26px;line-height:1}
+.cue b{display:block;font-size:17px;margin-bottom:2px}
+.cue p{margin:0;color:var(--muted);font-size:15px}
+
+/* powtórzenia */
+.reps{display:flex;flex-direction:column;gap:10px}
+.rep{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.rep .n{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:20px;color:#062027;background:var(--c,var(--ok))}
+.rep .t{font-size:15px;font-weight:600;line-height:1.3}
+.rep .d{font-size:13px;color:var(--muted);line-height:1.35}
+.rep .l{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;font-size:16px;white-space:nowrap}
+.rep .l small{display:block;font-size:12px;color:var(--dim);font-weight:500}
+.empty-reps{color:var(--dim);font-size:15px;margin:0}
+
+/* wykres */
+#main-chart{width:100%;height:260px;display:block;background:var(--panel2);border-radius:var(--r);border:1px solid var(--line)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tab{appearance:none;border:1.5px solid var(--line2);background:transparent;color:var(--muted);border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px;cursor:pointer;min-height:40px}
+.tab[aria-pressed=true]{background:var(--teal);color:#062027;border-color:var(--teal)}
+
+/* pewność */
+.conf{display:flex;gap:16px;align-items:center}
+.ring{--p:0;--c:var(--dim);width:92px;height:92px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--line) 0)}
+.ring span{width:74px;height:74px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.conf ul{margin:0;padding-left:18px;color:var(--muted);font-size:14px}
+.conf li{margin:2px 0}
+.conf .lv{font-size:17px;font-weight:700;margin-bottom:4px}
+
+.tips{margin:0;padding-left:20px;color:var(--muted);font-size:15px}
+.tips li{margin:6px 0}
+.tips b{color:var(--text)}
+.notice{background:#3A2A12;border:1px solid var(--warn);color:#FFE9C2;border-radius:var(--r-lg);padding:14px 16px;font-size:15px}
+.vctl{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);display:flex;flex-direction:column;gap:8px}
+.vctl .vrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.vctl .btn{min-width:48px;padding:6px 10px}
+.vctl .seg{display:inline-flex}
+.vctl .seg button{padding:8px 10px;min-width:50px;flex:none}
+.vctl .vt{font-weight:600;font-size:14px;font-variant-numeric:tabular-nums;color:var(--muted);margin-left:auto}
+.vctl input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--teal)}
+.vctl .vname{font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;left:0;top:0}
+
+#dock{display:none}
+#dock .dk{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.1;padding:6px 4px;font-size:13px;font-weight:600}
+#dock .dk i{font-style:normal;font-size:22px;line-height:1}
+#dock .dk span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dock .dk.wide{flex:1.5 1 0}
+#sheet{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+#sheet .panel{width:min(520px,100%);background:var(--panel);border:1px solid var(--line);border-radius:20px 20px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+#sheet h3{font-size:20px}
+#sheet .nm{color:var(--muted);font-size:14px;word-break:break-all;margin:0 0 4px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--bg2);border:1px solid var(--line2);border-left:5px solid var(--teal);padding:13px 18px;border-radius:12px;max-width:min(560px,92vw);opacity:0;pointer-events:none;transition:all .3s;z-index:120;font-weight:500;font-size:15px}
+#toast.show{opacity:1;transform:translate(-50%,0)} #toast.err{border-left-color:var(--bad)}
+footer{max-width:1440px;margin:0 auto;padding:8px 24px 40px;color:var(--dim);font-size:13px;display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
+.btn.install{min-height:36px;padding:6px 12px;font-size:14px;border-color:var(--teal);color:var(--teal)}
+
+@media (max-width:1100px){main{grid-template-columns:minmax(0,1fr)}}
+/* ---------- telefon ---------- */
+@media (max-width:900px), (max-height:520px) and (orientation:landscape){
+  body{font-size:17px;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+  .top{position:static;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));gap:10px}
+  .top .tag{display:none}
+  .top img{height:30px}
+  main{padding:12px;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));gap:14px}
+  .col{display:contents}
+  #https-warn{order:-1}#c-ex{order:0}#c-video{order:1}#c-live{order:2}#c-cue{order:3}#c-reps{order:4}#c-conf{order:5}#c-export{order:6}#c-chart{order:7}#c-set{order:8}#c-tips{order:9}
+  #c-video{padding:0;background:none;border:0}
+  .stage{aspect-ratio:3/4;max-height:calc(100dvh - 160px);min-height:320px}
+  .card{padding:16px}
+  .card h2{font-size:19px}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .tile .v{font-size:34px}
+  .tile h3{font-size:14px}
+  #main-chart{height:220px}
+  #dock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right));background:rgba(7,20,38,.96);border-top:1px solid var(--line);backdrop-filter:blur(10px)}
+  #dock .btn{min-height:62px;padding:6px 4px}
+  #c-live .recrow{display:none}
+  #toast{bottom:calc(100px + env(safe-area-inset-bottom))}
+  footer{padding:8px 16px 24px}
+}
+@media (max-width:380px){.tile .v{font-size:28px}.ex b{font-size:16px}.repbig b{font-size:36px}}
+@media (max-height:520px) and (orientation:landscape){
+  .top{display:none}
+  .stage{max-height:calc(100dvh - 90px);min-height:200px;aspect-ratio:16/9}
+  #dock .btn{min-height:50px}
+  body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <img src="assets/img/vidmo-logo-ciemne.png" alt="Vidmo" width="992" height="240">
+  <span class="tag">Technika i obciążenia w treningu siłowym</span>
+  <span class="sp"></span>
+  <span class="pill" id="pill-model"><i></i><span id="pill-model-t">Model: ładowanie…</span></span>
+  <button class="btn install" id="btn-install" hidden>⬇ Zainstaluj</button>
+</header>
+
+<main>
+  <div class="notice" id="https-warn" hidden></div>
+  <div class="col">
+    <section class="card" id="c-ex" aria-label="Ćwiczenie i dane">
+      <h2>Ćwiczenie <span class="sub">wpisz ciężar i dane</span></h2>
+      <div class="exs" id="exs" role="group" aria-label="Ćwiczenie">
+        <button class="ex" data-ex="squat" aria-pressed="true"><b>Przysiad</b></button>
+        <button class="ex" data-ex="deadlift" aria-pressed="false"><b>Martwy ciąg</b></button>
+      </div>
+      <div class="grid3" style="margin-top:12px">
+        <label class="field full"><span>Wariant</span>
+          <select id="sel-var"></select></label>
+        <label class="field"><span>Sztanga (kg)</span><input type="number" id="in-load" inputmode="decimal" min="0" max="500" step="2.5" value="60"></label>
+        <label class="field"><span>Masa (kg)</span><input type="number" id="in-bm" inputmode="decimal" min="30" max="250" step="1" value="80"></label>
+        <label class="field"><span>Wzrost (cm)</span><input type="number" id="in-h" inputmode="numeric" min="120" max="230" step="1" value="178"></label>
+        <label class="field full"><span>Ćwiczący (opcjonalnie)</span><input type="text" id="in-name" placeholder="imię i nazwisko" autocomplete="off"></label>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Obraz z kamery" id="c-video">
+      <div class="stage" id="stage">
+        <video id="video" playsinline webkit-playsinline muted autoplay></video>
+        <canvas id="view" width="1280" height="720"></canvas>
+        <div class="stbtns"><button class="rbtn priv" id="s-priv" aria-pressed="true" aria-label="Prywatność: rozmyj tło" title="Prywatność: rozmyj tło">🔒</button><button class="rbtn" id="s-voice" aria-label="Wycisz głos trenera" title="Głos trenera">🔊</button><button class="rbtn" id="s-flip" hidden aria-label="Przełącz kamerę przód/tył" title="Przełącz kamerę">🔄</button><button class="rbtn" id="s-fs" hidden aria-label="Pełny ekran" title="Pełny ekran">⛶</button></div>
+        <button id="s-rec" hidden>● Start serii</button>
+        <div class="hud" id="hud" hidden>
+          <div class="repbig"><small>Powtórzenia</small><b id="h-reps">0</b></div>
+          <span class="badge rec" id="b-rec" hidden>SERIA 00:00</span>
+          <span class="badge demo" id="b-demo" hidden>DEMO · dane przykładowe</span>
+          <span class="badge confb" id="b-conf"><i></i><span>Pewność –</span></span>
+        </div>
+        <div class="cuebar" id="cuebar"></div>
+        <div class="empty" id="empty">
+          <img class="ico" src="assets/img/vidmo-ikona.svg" alt="">
+          <h1>Technika i obciążenia<br><em>z jednego telefonu</em></h1>
+          <p>Postaw telefon bokiem do ćwiczącego, tak żeby cała sylwetka i sztanga były w kadrze. Obraz nie opuszcza telefonu.</p>
+          <div class="choices">
+            <button class="btn primary big" id="btn-empty-start">📷 Uruchom kamerę</button>
+            <button class="btn big" id="btn-empty-film">🎬 Wczytaj film z telefonu</button>
+            <button class="btn big" id="btn-empty-demo">▶ Zobacz przykład (demo)</button>
+            <button class="lnk" id="btn-empty-rec" type="button">Nagraj nowy film aparatem</button>
+          </div>
+        </div>
+      </div>
+      <div class="vctl" id="vctl" hidden aria-label="Odtwarzanie filmu">
+        <div class="vname" id="v-name"></div>
+        <div class="vrow">
+          <button class="btn primary" id="v-play" aria-label="Odtwarzaj / pauza">⏸</button>
+          <button class="btn" id="v-back" aria-label="Klatka wstecz">⏮</button>
+          <button class="btn" id="v-fwd" aria-label="Klatka do przodu">⏭</button>
+          <div class="seg" id="seg-speed" role="group" aria-label="Prędkość odtwarzania">
+            <button data-r="0.25" aria-pressed="false">0,25×</button><button data-r="0.5" aria-pressed="false">0,5×</button><button data-r="1" aria-pressed="true">1×</button>
+          </div>
+          <span class="vt" id="v-time">0:00 / 0:00</span>
+        </div>
+        <input type="range" id="v-seek" min="0" max="1000" value="0" step="1" aria-label="Przewijanie filmu">
+      </div>
+    </section>
+
+    <details class="card fold" id="c-chart">
+      <summary><h2>Wykres w czasie</h2></summary>
+      <div class="tabs" id="tabs"></div>
+      <canvas id="main-chart"></canvas>
+      <p class="note" id="chart-note"></p>
+    </details>
+
+    <details class="card fold" id="c-set">
+      <summary><h2>Ustawienia kamery</h2></summary>
+      <div class="grid2">
+        <div class="field full"><span>Kamera</span>
+          <div class="seg" id="seg-facing" role="group" aria-label="Przednia lub tylna kamera">
+            <button data-f="environment" aria-pressed="false">📷 Tylna</button><button data-f="user" aria-pressed="true">🤳 Przednia</button>
+          </div></div>
+        <label class="field full" id="fld-cam" hidden><span>Urządzenie</span>
+          <select id="sel-cam"><option value="">Domyślna kamera</option></select></label>
+        <label class="field"><span>Rozdzielczość</span>
+          <select id="sel-res"><option value="640x480">640×480</option><option value="1280x720" selected>1280×720</option><option value="1920x1080">1920×1080</option></select></label>
+        <label class="field"><span>Model pozy</span>
+          <select id="sel-model"><option value="lite">Szybki</option><option value="full">Dokładny</option></select></label>
+        <div class="field full"><span>Analizowana strona ciała</span>
+          <div class="seg" id="seg-side" role="group" aria-label="Strona">
+            <button data-s="auto" aria-pressed="true">Auto</button><button data-s="L" aria-pressed="false">Lewa</button><button data-s="R" aria-pressed="false">Prawa</button>
+          </div></div>
+      </div>
+      <div class="stack" style="margin-top:10px">
+        <label class="switch"><input type="checkbox" id="chk-priv" checked> 🔒 Prywatność: rozmyj tło</label>
+        <label class="switch"><input type="checkbox" id="chk-skel" checked> Szkielet i sztanga na obrazie</label>
+        <label class="switch"><input type="checkbox" id="chk-mirror" checked> Lustro (kamera przednia)</label>
+      </div>
+      <div class="bar">
+        <button class="btn" id="btn-cam">📷 Uruchom kamerę</button>
+        <button class="btn" id="btn-film">🎬 Wczytaj film</button>
+        <button class="btn" id="btn-snap" disabled>🖼 Zrzut PNG</button>
+        <button class="btn" id="btn-voice-cfg">🎙 Trener głosowy</button>
+      </div>
+    </details>
+  </div>
+
+  <aside class="col">
+    <section class="card" id="c-live" aria-label="Wyniki na żywo">
+      <h2>Na żywo <span class="sub" id="live-sub">kąty i obciążenia</span></h2>
+      <div class="tiles">
+        <div class="tile" id="t-knee"><h3>Kolano</h3><div class="v">–</div><div class="s">min –</div></div>
+        <div class="tile" id="t-hip"><h3>Biodro</h3><div class="v">–</div><div class="s">min –</div></div>
+        <div class="tile" id="t-lean"><h3>Tułów od pionu</h3><div class="v">–</div><div class="s">maks –</div></div>
+        <div class="tile" id="t-bar"><h3>Sztanga – śr. stopy</h3><div class="v">–</div><div class="s">balans</div></div>
+        <div class="tile wide" id="t-l5"><h3>Ściskanie L5/S1 (szac.)</h3><div class="v">–</div><div class="meter"><i></i></div><div class="s">progi NIOSH 3400 / 6400 N</div></div>
+        <div class="tile" id="t-mk"><h3>Moment kolana</h3><div class="v">–</div><div class="s">na nogę</div></div>
+        <div class="tile" id="t-mh"><h3>Moment biodra</h3><div class="v">–</div><div class="s">na nogę</div></div>
+      </div>
+      <div class="recrow stack" style="margin-top:14px">
+        <button class="btn primary big" id="btn-rec" disabled>● Rozpocznij serię</button>
+      </div>
+      <p class="note">Wartości szacunkowe z modelu 2D (jedna kamera, bok). Służą do oceny techniki, nie do diagnozy.</p>
+    </section>
+
+    <section class="card" id="c-cue" aria-label="Korekta techniki">
+      <h2>Korekta techniki</h2>
+      <div class="cue" id="cue"><span class="ic">💡</span><div><b>Ustaw kamerę i zrób serię</b><p>Po każdym powtórzeniu Vidmo pokaże najważniejszą wskazówkę.</p></div></div>
+    </section>
+
+    <section class="card" id="c-reps" aria-label="Powtórzenia">
+      <h2>Powtórzenia <span class="sub" id="reps-sub"></span></h2>
+      <div class="reps" id="reps"><p class="empty-reps">Brak powtórzeń. Rozpocznij serię – każde powtórzenie pojawi się tutaj z oceną.</p></div>
+    </section>
+
+    <section class="card" id="c-conf" aria-label="Pewność pomiaru">
+      <h2>Pewność pomiaru</h2>
+      <div class="conf"><div class="ring" id="ring"><span id="ring-v">–</span></div>
+        <div><div class="lv" id="conf-lv">Brak danych</div><ul id="conf-why"><li>Uruchom kamerę lub wczytaj film.</li></ul></div></div>
+    </section>
+
+    <section class="card" id="c-export" aria-label="Raport">
+      <h2>Raport</h2>
+      <div class="stack">
+        <button class="btn primary big" id="btn-pdf" disabled>📄 Raport PDF</button>
+        <div class="grid2">
+          <button class="btn" id="btn-csv" disabled>⬇ CSV</button>
+          <button class="btn" id="btn-json" disabled>⬇ JSON</button>
+        </div>
+      </div>
+      <p class="note" id="export-note">Raport będzie dostępny po zakończeniu serii.</p>
+    </section>
+
+    <details class="card fold" id="c-tips" open>
+      <summary><h2>Jak nagrać</h2></summary>
+      <ul class="tips">
+        <li><b>Telefon z boku</b>, prostopadle do ćwiczącego, na wysokości biodra, ok. 3–4 m.</li>
+        <li><b>Cała sylwetka i sztanga</b> w kadrze przez całą serię, także stopy.</li>
+        <li>Dobre światło, <b>dopasowany strój</b>, spokojne tło.</li>
+        <li>Telefon oparty lub na statywie – nie trzymaj go w ręku.</li>
+        <li>Wpisz ciężar, masę ciała i wzrost – bez nich obciążenia będą niedokładne.</li>
+        <li id="tip-ios" hidden>iPhone: Udostępnij → „Dodaj do ekranu początkowego”, aby mieć Vidmo jak aplikację.</li>
+      </ul>
+    </details>
+  </aside>
+</main>
+<footer>
+  <span>© Wojciech Wieczorek · Vidmo – prototyp. Wyniki orientacyjne, nie zastępują oceny trenera ani fizjoterapeuty.</span>
+  <span>Przetwarzanie lokalne w przeglądarce · Vidmo v1 · 2026-11-30</span>
+</footer>
+<nav id="dock" aria-label="Sterowanie">
+  <button class="btn dk" id="d-cam"><i>📷</i><span>Kamera</span></button>
+  <button class="btn dk" id="d-film" aria-label="Wczytaj film"><i>🎬</i><span>Film</span></button>
+  <button class="btn primary dk wide" id="d-rec" disabled><i>●</i><span>Seria</span></button>
+  <button class="btn dk" id="d-voice" aria-label="Wycisz głos trenera"><i>🔊</i><span>Głos</span></button>
+  <button class="btn dk" id="d-pdf" disabled><i>📄</i><span>Raport</span></button>
+  <input type="file" id="file-video" class="vh" accept="video/*,.mov,.MOV,.mp4,.m4v,.webm,video/quicktime" tabindex="-1" aria-hidden="true">
+  <input type="file" id="file-rec" class="vh" accept="video/*,.mov,.MOV,.mp4,.m4v,.webm,video/quicktime" capture="environment" tabindex="-1" aria-hidden="true">
+</nav>
+<div id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  <div class="panel">
+    <h3 id="sheet-title">Plik gotowy</h3>
+    <p class="nm" id="sheet-name"></p>
+    <button class="btn primary" id="sh-share" hidden>↗ Udostępnij / zapisz…</button>
+    <a class="btn" id="sh-open" target="_blank" rel="noopener">Otwórz</a>
+    <a class="btn" id="sh-dl">⬇ Pobierz</a>
+    <button class="btn" id="sh-close">Zamknij</button>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="assets/coach.js"></script>
+<script type="module" src="assets/app.js"></script>
+</body>
+</html>
