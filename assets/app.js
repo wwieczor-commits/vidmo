@@ -308,27 +308,31 @@ const pct=(arr,p)=>{if(!arr.length)return null;const s=[...arr].sort((a,b)=>a-b)
    biorą się z kotwicy. Oderwanie pięty liczymy tylko wtedy, gdy pięta jest wyraźnie
    widoczna, palce zostają na swoim miejscu, a odczyt jest wiarygodny. Stopa „nad ziemią”
    (palce wyżej niż na starcie) to błąd detekcji, a nie oderwanie – ignorujemy ją. */
-function footReset(){S.foot={lock:false,buf:[],side:null,far:0,ok:[]}}
+function footReset(){S.foot={lock:false,buf:[],buf2:[],side:null,far:0,ok:[]}}
 footReset();
 function footStep(p,side){
   const F=S.foot, ft=['an','heel','toe'], cm=d=>d*(S.mpp||.004)*100;
   if(F.side&&F.side!==side) footReset();
   const top=thr().top, prim=exDef().prim==='hip'?angleAt(p.sh,p.hip,p.kn):(p.an.v>.5?angleAt(p.hip,p.kn,p.an):null);
-  const standing=prim!=null&&prim>=top+5&&(!S.rec||!RM.acc), footVis=ft.every(n=>p[n].v>.6);
+  const standing=prim!=null&&prim>=top+3&&(!S.rec||!RM.acc), footVis=ft.every(n=>p[n].v>.6);
   if(!F.lock){
-    if(standing&&footVis){ F.buf.push({an:{x:p.an.x,y:p.an.y},heel:{x:p.heel.x,y:p.heel.y},toe:{x:p.toe.x,y:p.toe.y}});
-      if(F.buf.length>=12){ const md=(n,c)=>pct(F.buf.map(b=>b[n][c]),.5);
+    const snap={an:{x:p.an.x,y:p.an.y},heel:{x:p.heel.x,y:p.heel.y},toe:{x:p.toe.x,y:p.toe.y}};
+    // pewne klatki: wyprost + dobrze widoczne stopy; awaryjnie (po ok. 1,5 s wyprostu) także słabiej widoczne
+    if(standing&&ft.every(n=>p[n].v>.5)) F.buf.push(snap);
+    if(standing&&ft.every(n=>p[n].v>.2)) F.buf2.push(snap);
+    const src=F.buf.length>=10?F.buf:F.buf2.length>=45?F.buf2:null;
+    if(src){ const md=(n,c)=>pct(src.map(b=>b[n][c]),.5);
         for(const n of ft) F[n]={x:md(n,'x'),y:md(n,'y'),v:.9};
-        F.lock=true; F.side=side; F.far=0; F.ok=[]; F.buf=[];
-        if(S.running&&S.source!=='demo') toast('Zapamiętano pozycję stóp – talerz może je teraz zasłaniać.',false,3500) } }
+        F.lock=true; F.side=side; F.far=0; F.ok=[]; F.buf=[]; F.buf2=[];
+        if(S.running&&S.source!=='demo') toast('Zapamiętano pozycję stóp – talerz może je teraz zasłaniać.',false,3500) }
     return {lock:false};
   }
   // stopy przestawione (np. zejście ze sztangą) – wszystkie punkty wyraźnie i długo w innym miejscu
   const dH=cm(dist(p.heel,F.heel)), dT=cm(dist(p.toe,F.toe)), dA=cm(dist(p.an,F.an));
-  if(footVis&&dH>8&&dT>8&&dA>8){ if(++F.far>45){footReset();return {lock:false}} } else F.far=0;
-  // kostka: z detekcji tylko gdy wiarygodna; inaczej z kotwicy
+  if(footVis&&dH>12&&dT>12&&dA>12){ if(++F.far>60){footReset();return {lock:false}} } else F.far=0;
+  // kostka zawsze z kotwicy; surowa kostka tylko do sprawdzenia, czy pięta naprawdę się unosi
   const aDx=cm(Math.abs(p.an.x-F.an.x)), aRise=cm(F.an.y-p.an.y);
-  const an=p.an.v>.6&&aDx<3&&aRise>-2&&aRise<6?p.an:F.an;
+  const an=F.an; // stopy stoją w miejscu – kostka zawsze z kotwicy (bez skakania)
   // oderwanie pięty: tylko gdy palce stoją na swoim miejscu (stopa nie „lewituje”)
   const rise=cm(F.heel.y-p.heel.y), tRise=cm(F.toe.y-p.toe.y), hDx=cm(Math.abs(p.heel.x-F.heel.x));
   const valid=p.heel.v>.6&&p.toe.v>.5&&dT<2.5&&tRise<1.5&&hDx<3&&rise>-1.5&&rise<6&&(rise<1||aRise>=.3*rise-1);
@@ -597,6 +601,8 @@ function processPose(lm,w,h,now){
 /* ---------- rysowanie ---------- */
 function drawPose(lm,m,w,h){
   const sc=Math.max(.75,w/900), act=m?m.side:S.autoSide;
+  if(m&&m.footLock&&S.foot.lock){ lm=lm.map(q=>({...q})); const k=IDX[act],o=IDX[act==='L'?'R':'L'],F=S.foot;
+    for(const n of ['an','heel','toe']){ lm[k[n]]={x:F[n].x/w,y:F[n].y/h,visibility:1}; lm[o[n]].visibility=0 } }
   const X=p=>(S.mirror?1-p.x:p.x)*w, Y=p=>p.y*h, Xp=x=>S.mirror?w-x:x;
   ctx.lineCap='round';ctx.lineJoin='round';
   for(const [a,b] of BONES){const A=lm[a],B=lm[b];if((A.visibility??1)<.3||(B.visibility??1)<.3)continue;const s=sideOfIdx(a)===sideOfIdx(b)?sideOfIdx(a):null,on=!s||s===act;
