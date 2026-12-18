@@ -188,7 +188,7 @@ function vStep(dir){ if(S.source!=='file'||!S.running) return; S.userPaused=true
 function vSeekTo(f){const d=video.duration;if(isFinite(d)&&d>0)video.currentTime=clamp(f*d,0,d-0.001)}
 
 function resetAnalysis(){
-  S.series=[]; S.ema={}; S.emaT=-9; S.segBuf=[]; S.heelBuf=[]; S.conf=null; S.confC=null; S.jit=0; S.lastBarY=null; S.vbar=0; S.lastM=null; S.lastLm=null;
+  S.series=[]; S.ema={}; S.emaT=-9; S.segBuf=[]; S.heelBuf=[]; footReset(); S.conf=null; S.confC=null; S.jit=0; S.lastBarY=null; S.vbar=0; S.lastM=null; S.lastLm=null;
 }
 async function beginTracking(){
   if(S.source!=='demo'){
@@ -266,6 +266,10 @@ function demoLandmarks(t){
   for(const [i,j] of [[17,18],[19,20],[21,22]]){lm[i]=P(k.wr,.02,-.03);lm[j]=far({x:k.wr.x+.02,y:k.wr.y-.03})}
   lm[23]=P(k.Hp); lm[24]=far(k.Hp); lm[25]=P(k.K); lm[26]=far(k.K); lm[27]=P(k.A); lm[28]=far(k.A);
   lm[29]=P(k.heel); lm[30]=far(k.heel); lm[31]=P(k.toe); lm[32]=far(k.toe);
+  // ?occlude=1 – symulacja talerza zasłaniającego stopy poza pozycją wyprostowaną
+  if(qs.get('occlude')==='1'){ DEMO.hipTop=Math.max(DEMO.hipTop||0,k.Hp.y); if(k.Hp.y<DEMO.hipTop-.08) for(const i of [27,29,31]){ lm[i].visibility=.3+Math.random()*.4; lm[i].y-=(.03+Math.random()*.06)*DEMO.ppm/Hh; lm[i].x+=(Math.random()-.5)*.08*DEMO.ppm/W } }
+  // ?heellift=1 – symulacja prawdziwego oderwania pięt w dole przysiadu (test)
+  if(qs.get('heellift')==='1'){ DEMO.hipTop2=Math.max(DEMO.hipTop2||0,k.Hp.y); if(k.Hp.y<DEMO.hipTop2-.25){ lm[29].y-=.03*DEMO.ppm/Hh; lm[27].y-=.02*DEMO.ppm/Hh } }
   // drobny szum jak z prawdziwego detektora
   for(const p of lm){p.x+=(Math.random()-.5)*.0008;p.y+=(Math.random()-.5)*.0008}
   return {lm,kin:k};
@@ -297,18 +301,55 @@ const pct=(arr,p)=>{if(!arr.length)return null;const s=[...arr].sort((a,b)=>a-b)
 /* Model quasi-statyczny 2D w płaszczyźnie strzałkowej. Masy segmentów wg Wintera/de Levy:
    tułów+głowa+ramiona (HAT) 67,8% masy ciała, część nad L5/S1 ≈ 58%, udo 10%. Środek masy HAT ≈ 62% odcinka biodro–bark.
    Ściskanie L5/S1 = moment zginający / 6 cm (ramię prostowników) + składowa osiowa ciężaru (model typu NIOSH/Chaffin). */
+/* ---------- kotwica stopy ----------
+   Z boku talerz sztangi często zasłania stopy, a detektor „gubi” je albo rysuje wyżej.
+   Po podniesieniu sztangi (pozycja wyprostowana, stopy dobrze widoczne) zapamiętujemy
+   kostkę, piętę i palce. Potem stopy nie przesuwają się, więc środek stopy i kostka
+   biorą się z kotwicy. Oderwanie pięty liczymy tylko wtedy, gdy pięta jest wyraźnie
+   widoczna, palce zostają na swoim miejscu, a odczyt jest wiarygodny. Stopa „nad ziemią”
+   (palce wyżej niż na starcie) to błąd detekcji, a nie oderwanie – ignorujemy ją. */
+function footReset(){S.foot={lock:false,buf:[],side:null,far:0,ok:[]}}
+footReset();
+function footStep(p,side){
+  const F=S.foot, ft=['an','heel','toe'], cm=d=>d*(S.mpp||.004)*100;
+  if(F.side&&F.side!==side) footReset();
+  const top=thr().top, prim=exDef().prim==='hip'?angleAt(p.sh,p.hip,p.kn):(p.an.v>.5?angleAt(p.hip,p.kn,p.an):null);
+  const standing=prim!=null&&prim>=top+5&&(!S.rec||!RM.acc), footVis=ft.every(n=>p[n].v>.6);
+  if(!F.lock){
+    if(standing&&footVis){ F.buf.push({an:{x:p.an.x,y:p.an.y},heel:{x:p.heel.x,y:p.heel.y},toe:{x:p.toe.x,y:p.toe.y}});
+      if(F.buf.length>=12){ const md=(n,c)=>pct(F.buf.map(b=>b[n][c]),.5);
+        for(const n of ft) F[n]={x:md(n,'x'),y:md(n,'y'),v:.9};
+        F.lock=true; F.side=side; F.far=0; F.ok=[]; F.buf=[];
+        if(S.running&&S.source!=='demo') toast('Zapamiętano pozycję stóp – talerz może je teraz zasłaniać.',false,3500) } }
+    return {lock:false};
+  }
+  // stopy przestawione (np. zejście ze sztangą) – wszystkie punkty wyraźnie i długo w innym miejscu
+  const dH=cm(dist(p.heel,F.heel)), dT=cm(dist(p.toe,F.toe)), dA=cm(dist(p.an,F.an));
+  if(footVis&&dH>8&&dT>8&&dA>8){ if(++F.far>45){footReset();return {lock:false}} } else F.far=0;
+  // kostka: z detekcji tylko gdy wiarygodna; inaczej z kotwicy
+  const aDx=cm(Math.abs(p.an.x-F.an.x)), aRise=cm(F.an.y-p.an.y);
+  const an=p.an.v>.6&&aDx<3&&aRise>-2&&aRise<6?p.an:F.an;
+  // oderwanie pięty: tylko gdy palce stoją na swoim miejscu (stopa nie „lewituje”)
+  const rise=cm(F.heel.y-p.heel.y), tRise=cm(F.toe.y-p.toe.y), hDx=cm(Math.abs(p.heel.x-F.heel.x));
+  const valid=p.heel.v>.6&&p.toe.v>.5&&dT<2.5&&tRise<1.5&&hDx<3&&rise>-1.5&&rise<6&&(rise<1||aRise>=.3*rise-1);
+  F.ok.push(valid?Math.max(0,rise):null); if(F.ok.length>3) F.ok.shift();
+  const lift=F.ok.length===3&&F.ok.every(v=>v!=null)?Math.min(...F.ok):(F.ok.at(-1)===0?0:null);
+  return {lock:true,an,heel:F.heel,toe:F.toe,lift};
+}
 function bio(lm,w,h){
   const P=i=>({x:lm[i].x*w,y:lm[i].y*h,v:lm[i].visibility??1});
   const visOf=s=>{const k=IDX[s];return (P(k.sh).v+P(k.hip).v+P(k.kn).v+P(k.an).v)/4};
   const vL=visOf('L'),vR=visOf('R'); S.visEma.L+=.12*(vL-S.visEma.L); S.visEma.R+=.12*(vR-S.visEma.R);
   S.autoSide=S.visEma.L>S.visEma.R+.04?'L':S.visEma.R>S.visEma.L+.04?'R':S.autoSide;
   const side=S.side==='auto'?S.autoSide:S.side, k=IDX[side], p={}; for(const n in k) p[n]=P(k[n]);
-  const key=['sh','hip','kn','an','heel','toe'], vis=key.reduce((a,n)=>a+p[n].v,0)/key.length;
   if(p.hip.v<.3||p.kn.v<.3||p.sh.v<.3) return null;
+  const FA=footStep(p,side), raw={an:p.an,heel:p.heel,toe:p.toe};
+  if(FA.lock){p.an=FA.an;p.heel=FA.heel;p.toe=FA.toe}
+  const key=['sh','hip','kn','an','heel','toe'], vis=key.reduce((a,n)=>a+p[n].v,0)/key.length;
   const pr=clamp(+($('in-h').value)||178,120,230)/100, pf=prof();
   // skala m/px z długości uda + podudzia (≈ 49,1% wzrostu)
   const seg=dist(p.hip,p.kn)+dist(p.kn,p.an); if(p.an.v>.4) {S.segBuf.push(seg); if(S.segBuf.length>240) S.segBuf.shift()}
-  const segRef=pct(S.segBuf,.9)||seg, mpp=(pr*.491)/segRef;
+  const segRef=pct(S.segBuf,.9)||seg, mpp=(pr*.491)/segRef; S.mpp=mpp;
   // kierunek przodu (palce)
   if(p.toe.v>.3&&p.heel.v>.3&&Math.abs(p.toe.x-p.heel.x)>4) S.dir=Math.sign(p.toe.x-p.heel.x);
   const dir=S.dir, fx=(a,b)=>dir*(a.x-b.x)*mpp;
@@ -327,8 +368,10 @@ function bio(lm,w,h){
   const mk=Math.abs(G*(mHat*fx(com,p.kn)+2*mTh*fx(thigh,p.kn)+load*fx(bar,p.kn)))/2;
   const barOff=p.heel.v>.25&&p.toe.v>.25?fx(bar,mid)*100:null;
   const depth=(p.hip.y-p.kn.y)*mpp*100;
-  if(p.heel.v>.3){S.heelBuf.push(p.heel.y); if(S.heelBuf.length>150) S.heelBuf.shift()}
-  const heelBase=pct(S.heelBuf,.85), heel=heelBase!=null&&p.heel.v>.3?Math.max(0,(heelBase-p.heel.y)*mpp*100):null;
+  let heel;
+  if(FA.lock) heel=FA.lift;
+  else { if(p.heel.v>.3){S.heelBuf.push(p.heel.y); if(S.heelBuf.length>150) S.heelBuf.shift()}
+    const heelBase=pct(S.heelBuf,.85); heel=heelBase!=null&&p.heel.v>.3?Math.max(0,(heelBase-p.heel.y)*mpp*100):null }
   // widok: bok / skos / przód
   const ls=P(11),rs=P(12),lh=P(23),rh=P(24), msh=lerpP(ls,rs,.5), mhp=lerpP(lh,rh,.5);
   const ratio=Math.max(Math.abs(ls.x-rs.x),Math.abs(lh.x-rh.x))/(dist(msh,mhp)||1);
@@ -337,7 +380,7 @@ function bio(lm,w,h){
   const pts=[p.sh,p.hip,p.kn,p.an,p.heel,p.toe], inFrame=pts.every(q=>q.v<.3||(q.x>w*.01&&q.x<w*.99&&q.y>h*.01&&q.y<h*.995));
   const top=Math.min(p.sh.y,P(0).y), ground=Math.max(p.an.y,p.heel.y,p.toe.y), size=(ground-top)/h;
   return {side,knee,hip,lean,l5,ml5,mk,mh,barOff,depth,heel,barY:-bar.y*mpp,view,ratio,valg,vis,inFrame,size,mpp,
-    px:{bar,mid,sh:p.sh,hip:p.hip,kn:p.kn,an:p.an,heel:p.heel,toe:p.toe,L5}};
+    footLock:FA.lock, px:{bar,mid,sh:p.sh,hip:p.hip,kn:p.kn,an:p.an,heel:p.heel,toe:p.toe,L5,rawHeel:raw.heel}};
 }
 const SM_KEYS=['knee','hip','lean','l5','ml5','mk','mh','barOff','depth','heel','barY'];
 function smoothM(m,t){
@@ -563,6 +606,7 @@ function drawPose(lm,m,w,h){
   ctx.globalAlpha=1;
   if(!m) return;
   const P=m.px;
+  if(m.footLock){ ctx.setLineDash([6*sc,6*sc]);ctx.strokeStyle='#2EC4B6';ctx.globalAlpha=.9;ctx.lineWidth=4*sc;ctx.beginPath();ctx.moveTo(Xp(P.heel.x),P.heel.y);ctx.lineTo(Xp(P.toe.x),P.toe.y);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1 }
   // linia balansu: pion nad środkiem stopy + punkt sztangi
   if(m.barOff!=null){
     const off=Math.abs(m.barOff), col=off>7?COL.warn:COL.ok, mx=Xp(P.mid.x);
@@ -669,7 +713,7 @@ function startRecording(){
   if(!S.running) return;
   if(S.source==='file'){video.loop=false;if(video.ended||video.currentTime>=(video.duration||0)-.05)video.currentTime=0;S.userPaused=false;video.play().catch(()=>{})}
   if(S.source==='demo'){S.mt=0;DEMO.last=0;resetAnalysis()}
-  RM=newRM(); renderReps(); $('h-reps').textContent='0';
+  RM=newRM(); renderReps(); $('h-reps').textContent='0'; footReset();
   const p=prof(); S.rec={source:S.source,fileName:S.fileName,t0:clk(),startedAt:new Date(),frames:[],reps:RM.reps,lm:true,ex:S.ex,variant:S.variant,prof:p};
   $('btn-rec').textContent='⏹ Zakończ serię'; $('btn-rec').classList.remove('primary'); $('btn-rec').classList.add('danger');
   $('b-rec').hidden=false; disableExports(true);
