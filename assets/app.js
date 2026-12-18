@@ -684,9 +684,11 @@ function stopRecording(){
   $('btn-rec').textContent='● Rozpocznij serię'; $('btn-rec').classList.add('primary'); $('btn-rec').classList.remove('danger'); $('b-rec').hidden=true;
   disableExports(r.frames.length===0);
   $('export-note').textContent=r.frames.length?`Seria: ${r.reps.length} powt., ${pl(r.dur,1)} s${r.prof.name?' · '+r.prof.name:''}${r.source==='demo'?' · dane przykładowe (demo)':''}.`:'Nie zarejestrowano danych – sylwetka poza kadrem.';
+  const auto=IS_MOBILE&&r.frames.length>=5;
   if(r.frames.length) loadPdfLib().catch(()=>{});
-  syncDock(); if(r.frames.length) toast(`Koniec serii: ${r.reps.length} powtórzeń. Raport PDF gotowy do pobrania.`);
+  syncDock(); if(r.frames.length) toast(auto?`Koniec serii: ${r.reps.length} powtórzeń. Generuję raport PDF…`:`Koniec serii: ${r.reps.length} powtórzeń. Raport PDF gotowy do pobrania.`);
   coachRecEnd(r);
+  if(auto) setTimeout(()=>{if(S.last===r&&!S.rec)makeReport({auto:true})},300);
 }
 function disableExports(d){['btn-pdf','btn-csv','btn-json','d-pdf'].forEach(i=>$(i).disabled=d)}
 
@@ -700,6 +702,7 @@ function closeSheet(){$('sheet').hidden=true;if(sheetUrl){const u=sheetUrl;sheet
 function deliver(blob,name,mime,opt={}){
   const useSheet=opt.sheet??IS_MOBILE; if(!useSheet){triggerDownload(blob,name);return}
   const file=new File([blob],name,{type:mime}); if(sheetUrl)URL.revokeObjectURL(sheetUrl); sheetUrl=URL.createObjectURL(blob);
+  if(mime!=='application/pdf') $('sheet-title').textContent='Plik gotowy';
   $('sheet-name').textContent=name; $('sh-open').href=sheetUrl; $('sh-dl').href=sheetUrl; $('sh-dl').download=name;
   let can=false; try{can=!!(navigator.canShare&&navigator.canShare({files:[file]}))}catch(e){} $('sh-share').hidden=!can;
   $('sh-share').onclick=async()=>{try{await navigator.share({files:[file],title:name})}catch(e){if(e.name!=='AbortError')toast('Udostępnianie nie powiodło się – użyj „Pobierz”.',true)}};
@@ -731,8 +734,11 @@ function loadPdfLib(){
   })().catch(e=>{pdfLibPromise=null;throw e}));
 }
 function imgData(src){return new Promise(res=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;c.getContext('2d').drawImage(i,0,0);res({d:c.toDataURL('image/png'),w:i.naturalWidth,h:i.naturalHeight})};i.onerror=()=>res(null);i.src=src})}
-async function makeReport(){
-  const r=S.last; if(!r||r.frames.length<5){toast('Za mało danych do raportu – wykonaj dłuższą serię.',true);return}
+let reportBusy=false;
+async function makeReport(opt={}){
+  if(opt instanceof Event) opt={};
+  const r=S.last; if(!r||r.frames.length<5){if(!opt.auto)toast('Za mało danych do raportu – wykonaj dłuższą serię.',true);return}
+  if(reportBusy) return; reportBusy=true;
   const btn=$('btn-pdf'); btn.disabled=true; const old=btn.textContent; btn.textContent='Generuję PDF…';
   try{
     await loadPdfLib(); const logo=await imgData('assets/img/vidmo-logo-jasne.png');
@@ -859,10 +865,11 @@ async function makeReport(){
       font('normal',6.8,C.grey);txt('Wyniki orientacyjne, generowane automatycznie – nie stanowią porady medycznej. Interpretacji dokonuje trener lub fizjoterapeuta.',M,PH-12.5);
       font('semibold',8,C.tealD);txt('Vidmo',M,PH-7);font('normal',8,C.grey);txt('· BikeRC P.S.A. · www.bikerc.pl · wojciech@bikerc.pl',M+11,PH-7);txt(`Strona ${i} z ${n}`,PW-M,PH-7,{align:'right'})}
     doc.setProperties({title:`Raport Vidmo${r.prof.name?' – '+r.prof.name:''}`,author:'Vidmo',subject:'Raport techniki i obciążeń',creator:'Vidmo'});
+    $('sheet-title').textContent='Raport PDF gotowy';
     deliver(doc.output('blob'),baseName(r)+'-raport.pdf','application/pdf');
-    toast('Raport PDF gotowy.'); Coach.say('Raport PDF gotowy.',{p:2,v:'minimal',key:'pdf',ttl:8000});
-  }catch(e){console.error(e);toast('Nie udało się wygenerować raportu PDF: '+(e&&e.message||e),true,9000)}
-  btn.disabled=false;btn.textContent=old;syncDock();
+    toast('Raport PDF gotowy.'); if(!opt.auto) Coach.say('Raport PDF gotowy.',{p:2,v:'minimal',key:'pdf',ttl:8000});
+  }catch(e){console.error(e);toast('Nie udało się wygenerować raportu PDF: '+(e&&e.message||e)+(opt.auto?' Spróbuj przyciskiem „Raport PDF”.':''),true,9000)}
+  reportBusy=false; btn.disabled=false;btn.textContent=old;syncDock();
 }
 
 /* ---------- zdarzenia, pełny ekran, dok ---------- */
