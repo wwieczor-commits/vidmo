@@ -40,7 +40,9 @@ const MET={
   barOff:{pl:'Sztanga – śr. stopy',u:' cm',d:0,def:[-15,15],zero:true}};
 
 /* ---------- stan ---------- */
-const S={lib:null,landmarker:null,modelName:'lite',delegate:'GPU',running:false,source:null,stream:null,fileUrl:null,
+const MODEL_KEY='vidmo.model.v1', MODEL_PL={lite:'Szybki',full:'Dokładny',heavy:'Najdokładniejszy'};
+let savedModel=null; try{savedModel=localStorage.getItem(MODEL_KEY)}catch(e){} if(!MODEL_PL[savedModel]) savedModel=null;
+const S={lib:null,landmarker:null,modelName:savedModel||'heavy',modelUser:!!savedModel,delegate:'GPU',running:false,source:null,stream:null,fileUrl:null,
   side:'auto',autoSide:'L',visEma:{L:.5,R:.5},mirror:true,skel:true,sel:'knee',
   series:[],ema:{},emaT:0,t0:0,lastVT:-1,lastTs:0,fpsN:0,fpsT:0,fps:0,inferMs:0,nPose:0,lastPoseT:0,
   mt:0,userPaused:false,rate:1,rec:null,last:null,raf:0,errCount:0,
@@ -67,7 +69,7 @@ const prof=()=>({name:$('in-name').value.trim(),load:Math.max(0,+$('in-load').va
 async function loadLib(){
   if(S.lib) return S.lib;
   const order=qs.get('mp')==='local'?[LOCAL,CDN]:[CDN,LOCAL]; let lastErr;
-  for(const src of order){ try{ const mod=await import(src.lib); S.libSrc=src; S.lib=mod; return mod }catch(e){lastErr=e;console.warn('lib',src.lib,e)} }
+  for(const src of order){ try{ const mod=await import(new URL(src.lib,document.baseURI).href); S.libSrc=src; S.lib=mod; return mod }catch(e){lastErr=e;console.warn('lib',src.lib,e)} }
   throw lastErr;
 }
 async function initModel(name=S.modelName,delegate=S.delegate){
@@ -84,7 +86,7 @@ async function initModel(name=S.modelName,delegate=S.delegate){
     }
     if(!lm) throw lastErr;
     S.landmarker?.close?.(); S.landmarker=lm; S.modelName=name; S.delegate=delegate;
-    pill('Gotowy','ok'); return true;
+    pill(`Gotowy · ${MODEL_PL[name]}`,'ok'); const sel=$('sel-model'); if(sel) sel.value=name; S.slowN=0; return true;
   }catch(e){
     console.error(e);
     if(delegate==='GPU') return initModel(name,'CPU');
@@ -92,6 +94,12 @@ async function initModel(name=S.modelName,delegate=S.delegate){
   }
 }
 let modelPromise=null;
+// Najdokładniejszy model jest ciężki: jeśli telefon nie wyrabia (poniżej ok. 9 klatek/s przez 4 s), a użytkownik sam go nie wybrał, schodzimy na „Dokładny”.
+function modelAutoFallback(){
+  if(S.modelName!=='heavy'||S.modelUser||S.source!=='camera'||!S.running) return;
+  S.slowN=S.fps<9?(S.slowN||0)+1:0;
+  if(S.slowN>=4){ S.slowN=0; toast('Telefon nie nadąża z modelem „Najdokładniejszy” – przełączam na „Dokładny”. Możesz to zmienić w ustawieniach.',false,7000); modelPromise=initModel('full',S.delegate) }
+}
 const ensureModel=()=>modelPromise||(modelPromise=initModel());
 if(qs.get('nomodel')!=='1') ensureModel(); else pill('Tryb testowy','warn');
 
@@ -577,7 +585,7 @@ function loop(){
   const lm=res&&res.landmarks&&res.landmarks[0];
   if(S.priv&&lm){try{privBuild(res,lm,video.currentTime)}catch(e){PRIV.valid=false}}
   drawFrame(w,h);
-  S.fpsN++; if(now-S.fpsT>=1000){S.fps=S.fpsN*1000/(now-S.fpsT);S.fpsN=0;S.fpsT=now;S.interval=IS_MOBILE?(S.inferMs>60?80:40):(S.inferMs>80?60:0)}
+  S.fpsN++; if(now-S.fpsT>=1000){S.fps=S.fpsN*1000/(now-S.fpsT);S.fpsN=0;S.fpsT=now;S.interval=IS_MOBILE?(S.inferMs>60?80:40):(S.inferMs>80?60:0); modelAutoFallback()}
   if(!lm){ if(now-S.lastPoseT>700) S.lastM=null; return }
   processPose(lm,w,h,now);
 }
@@ -1012,7 +1020,8 @@ $('chk-priv').checked=S.priv; $('s-priv').setAttribute('aria-pressed',S.priv);
 $('chk-skel').onchange=e=>S.skel=e.target.checked;
 $('sel-cam').onchange=()=>{if(S.running&&S.source==='camera')startCamera()};
 $('sel-res').onchange=()=>{if(S.running&&S.source==='camera')startCamera()};
-$('sel-model').onchange=e=>{modelPromise=initModel(e.target.value,S.delegate)};
+$('sel-model').value=S.modelName;
+$('sel-model').onchange=e=>{S.modelUser=true;try{localStorage.setItem(MODEL_KEY,e.target.value)}catch(_){} modelPromise=initModel(e.target.value,S.delegate)};
 $('seg-side').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.side=b.dataset.s;document.querySelectorAll('#seg-side button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
 $('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;S.sel=b.dataset.k;buildTabs();drawChart()};
 $('c-chart').addEventListener('toggle',drawChart);
